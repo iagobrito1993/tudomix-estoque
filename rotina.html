@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<meta name="robots" content="noindex">
+<title>Minha rotina · Tudo Mix</title>
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f5f4f0;--card:#fff;--ink:#1c1b19;--mut:#6b6862;--line:#e4e1d9;--pri:#1f4d3a;--pri2:#173b2c;--red:#b91c1c;--amb:#b45309;--ok:#15803d}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}
+.wrap{max-width:680px;margin:0 auto;padding:0 14px 90px}
+.topo{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.topo .wrap{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.topo img{width:38px;height:38px;border-radius:9px;object-fit:contain}
+.topo b{display:block;font-size:16px}.topo small{color:var(--mut);font-size:13px}
+h1{font-size:21px;margin:18px 0 4px}h2{font-size:17px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:14px;margin-bottom:12px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.sec .n{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--pri);color:#fff;font-size:13px;font-weight:700;align-items:center;justify-content:center;margin-right:6px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.dica{font-weight:400;color:var(--mut);font-size:13px}
+input,select,textarea{font:inherit;width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #cfe3d8;border-color:var(--pri)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:8px}.quatro{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media(max-width:480px){.quatro{grid-template-columns:1fr 1fr}}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 14px;font-weight:600}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff}button.pri:disabled{opacity:.6}
+button.link{border:0;background:none;color:var(--pri);padding:0;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:7px 11px;font-weight:500;font-size:14px;border-radius:20px}
+.chips button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.tar{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:#fcfbf8}
+.tar .top{display:flex;gap:6px;align-items:center}.tar .top input{flex:1}
+.tar .x{padding:8px 11px;color:var(--red)}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.st button{padding:9px 4px;font-size:14px}
+.st button.on.feito{background:var(--ok);border-color:var(--ok);color:#fff}
+.st button.on.parcial{background:var(--amb);border-color:var(--amb);color:#fff}
+.st button.on.nao{background:var(--red);border-color:var(--red);color:#fff}
+.tnome{font-weight:600}.tmeta{font-size:13px;color:var(--mut)}
+.barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;z-index:5}
+.barra .wrap{padding:0;display:flex;gap:8px}.barra button{flex:1;padding:13px}
+.erro{color:var(--red);font-weight:600;font-size:14px;margin:8px 0}
+.aviso{background:#fff7e6;border:1px solid #f5d9a8;color:#7a4a06;border-radius:12px;padding:11px 12px;font-size:14px;margin:12px 0}
+.okbox{background:#ecf7ef;border:1px solid #bfe3c9;color:#14532d;border-radius:12px;padding:12px;font-size:15px;margin:12px 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;border-radius:0;font-weight:600;padding:9px}.seg button.on{background:var(--ink);color:#fff}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:15px}.chk input{width:20px;height:20px;margin-top:2px;flex:none}
+.vazio{text-align:center;color:var(--mut);padding:50px 10px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="topo"><div class="wrap"><img src="logo.png" alt=""><div><b id="t_nome">Minha rotina</b><small id="t_sub">Tudo Mix</small></div></div></div>
+<div class="wrap" id="app"><div class="vazio">Carregando…</div></div>
+<div class="barra hidden" id="barra"><div class="wrap" id="barra_in"></div></div>
+<script>
+const SUPABASE_URL='https://rxqlkfzsvoqydqqzffih.supabase.co';
+const SUPABASE_KEY='sb_publishable__IZIszN0QheZChaDwqVA8A_vlQnP9tw';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+const TOKEN=new URLSearchParams(location.search).get('t')||'';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fd=s=>{const p=String(s).slice(0,10).split('-');return p[2]+'/'+p[1];};
+const DIAS=[['seg','Seg'],['ter','Ter'],['qua','Qua'],['qui','Qui'],['sex','Sex'],['sab','Sáb'],['dom','Dom']];
+const QUANDO=['Abertura','Manhã','Tarde','Fechamento','O dia todo','Quando acontece'];
+const COMPROVA=['Lançamento no sistema','Foto','Número/valor','Mensagem no WhatsApp','Não tem comprovação'];
+const SISTEMAS=['Tudo Mix Estoque','Olist','Mercado Livre','Shopee','Amazon','WhatsApp','Planilhas / Drive','Banco / Pix','Maquininha'];
+const NUM=[['vendas_valor','Valor vendido no dia','valor'],['vendas_qtd','Quantidade de vendas / pedidos','qtd'],['pedidos_enviados','Pedidos separados / enviados','qtd'],
+  ['entradas_mercadoria','Entradas de mercadoria lançadas','qtd'],['notas_lancadas','Notas fiscais lançadas','qtd'],['despesas_lancadas','Despesas / pagamentos lançados','qtd'],
+  ['caixa_dinheiro','Dinheiro no caixa (fechamento)','valor'],['pix_cartao','Recebido em Pix / cartão','valor'],['atendimentos','Clientes atendidos','qtd'],['devolucoes','Devoluções / trocas','qtd']];
+let D=null,Q=null,R=null,modo='rel',dia=null,salvando=false;
+
+async function chamar(fn,args){const {data,error}=await sb.rpc(fn,args);if(error)throw new Error(error.message);return data;}
+async function iniciar(){
+  if(!TOKEN){$('app').innerHTML='<div class="vazio">Link incompleto. Abra o link que o seu gestor enviou.</div>';return;}
+  try{D=await chamar('rot_abrir',{p_token:TOKEN});}catch(e){$('app').innerHTML='<div class="vazio">'+esc(e.message)+'</div>';return;}
+  $('t_nome').textContent=D.funcionario.nome;$('t_sub').textContent=[D.funcionario.empresa,D.funcionario.unidade].filter(Boolean).join(' · ')||'Tudo Mix';
+  dia=D.hoje;modo=(!D.perfil||D.perfil.status==='devolvido')?'quest':'rel';tela();
+}
+function tela(){window.scrollTo(0,0);if(modo==='quest')telaQuest();else telaRel();}
+
+// ================= Questionário inicial =================
+function novoQ(){const p=D.perfil,r=(p&&p.respostas)||{};
+  return {cargo:r.cargo||'',whatsapp:r.whatsapp||'',local:r.local||'',desde:r.desde||'',
+    jornada:Object.assign({dias:['seg','ter','qua','qui','sex'],entrada:'',saida_intervalo:'',retorno:'',saida:''},r.jornada||{}),
+    tarefas:(p&&p.tarefas&&p.tarefas.length?p.tarefas.map(t=>({nome:t.nome||'',quando:t.quando||'',comprova:t.comprova||''})):[1,2,3,4,5].map(()=>({nome:'',quando:'',comprova:''}))),
+    semanais:r.semanais||'',mensais:r.mensais||'',
+    numeros:(p&&p.numeros)||[],outroNum:'',
+    sistemas:r.sistemas||[],outrosSis:r.outros_sistemas||'',
+    responde:r.responde_a||'',cobre:r.quem_cobre||'',atrapalha:r.atrapalha||'',sugestao:r.sugestao||'',confirma:false};}
+function telaQuest(){Q=Q||novoQ();const p=D.perfil;
+  const sec=(n,t,dica,corpo)=>`<div class="sec"><h2><span class="n">${n}</span>${t}</h2>${dica?`<div class="sub">${dica}</div>`:''}${corpo}</div>`;
+  const tar=Q.tarefas.map((t,i)=>`<div class="tar"><div class="top"><input data-q="tn|${i}" value="${esc(t.nome)}" placeholder="Ex.: Lançar as notas fiscais do dia"><button class="x" data-qa="trm|${i}" aria-label="Remover">✕</button></div>
+    <div class="duas" style="margin-top:6px"><select data-q="tq|${i}"><option value="">Quando faz?</option>${QUANDO.map(x=>`<option ${t.quando===x?'selected':''}>${x}</option>`).join('')}</select>
+    <select data-q="tc|${i}"><option value="">Como comprova?</option>${COMPROVA.map(x=>`<option ${t.comprova===x?'selected':''}>${x}</option>`).join('')}</select></div></div>`).join('');
+  const nums=NUM.map(([id,n])=>`<button class="${Q.numeros.some(x=>x.id===id)?'on':''}" data-qa="num|${id}">${n}</button>`).join('')+
+    Q.numeros.filter(x=>x.id.startsWith('outro_')).map(x=>`<button class="on" data-qa="numrm|${x.id}">${esc(x.nome)} ✕</button>`).join('');
+  $('app').innerHTML=`<h1>Questionário inicial</h1><div class="sub">Conte como é o seu trabalho no dia a dia. Com essas respostas o sistema monta o <b>seu relatório diário</b>, que leva 2 minutos para preencher. Não existe resposta certa ou errada: descreva a sua rotina real.</div>
+  ${p&&p.status==='devolvido'?`<div class="aviso"><b>O gestor pediu um ajuste:</b><br>${esc(p.obs_gestor||'')}</div>`:''}
+  ${sec(1,'Sobre você','',`<label>Cargo ou função</label><input data-q="cargo" value="${esc(Q.cargo)}" placeholder="Ex.: Auxiliar administrativo, estoquista, vendedora">
+    <div class="duas"><div><label>WhatsApp</label><input data-q="whatsapp" value="${esc(Q.whatsapp)}" inputmode="tel" placeholder="(65) 99999-9999"></div>
+    <div><label>Trabalha aqui desde</label><input data-q="desde" type="month" value="${esc(Q.desde)}"></div></div>
+    <label>Onde você trabalha <span class="dica">(loja, depósito, escritório, home office…)</span></label><input data-q="local" value="${esc(Q.local)}">`)}
+  ${sec(2,'Sua jornada','Dias e horários combinados com você.',`<div class="chips">${DIAS.map(([k,l])=>`<button class="${Q.jornada.dias.includes(k)?'on':''}" data-qa="dia|${k}">${l}</button>`).join('')}</div>
+    <div class="quatro" style="margin-top:4px">${[['entrada','Entrada'],['saida_intervalo','Saída almoço'],['retorno','Volta almoço'],['saida','Saída']].map(([k,l])=>`<div><label>${l}</label><input type="time" data-q="j|${k}" value="${esc(Q.jornada[k])}"></div>`).join('')}</div>`)}
+  ${sec(3,'O que você faz TODO dia','Uma tarefa por linha, na ordem em que costuma fazer. Essa lista vira o seu checklist diário.',tar+`<button data-qa="tadd" style="width:100%;margin-top:4px">+ Adicionar tarefa</button>`)}
+  ${sec(4,'Tarefas que não são diárias','',`<label>Toda semana <span class="dica">(dia e o que faz)</span></label><textarea data-q="semanais" placeholder="Ex.: Sexta: fechamento semanal das despesas">${esc(Q.semanais)}</textarea>
+    <label>Todo mês</label><textarea data-q="mensais" placeholder="Ex.: Dia 5: separar os documentos para a contabilidade">${esc(Q.mensais)}</textarea>`)}
+  ${sec(5,'Números que passam pela sua mão','Marque o que você controla ou consegue contar no fim do dia. Eles vão aparecer no seu relatório.',`<div class="chips">${nums}</div>
+    <div class="top" style="display:flex;gap:6px;margin-top:8px"><input id="q_outro" placeholder="Outro número (ex.: etiquetas impressas)"><button data-qa="numadd">Adicionar</button></div>`)}
+  ${sec(6,'Sistemas e ferramentas que usa','',`<div class="chips">${SISTEMAS.map(s=>`<button class="${Q.sistemas.includes(s)?'on':''}" data-qa="sis|${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    <label>Outros</label><input data-q="outrosSis" value="${esc(Q.outrosSis)}">`)}
+  ${sec(7,'Sua rotina com a equipe','',`<label>A quem você responde / de quem recebe as tarefas?</label><input data-q="responde" value="${esc(Q.responde)}">
+    <label>Quem cobre o seu trabalho quando você falta?</label><input data-q="cobre" value="${esc(Q.cobre)}">
+    <label>O que mais atrapalha ou atrasa o seu dia?</label><textarea data-q="atrapalha">${esc(Q.atrapalha)}</textarea>
+    <label>O que poderia ser mais fácil ou automático?</label><textarea data-q="sugestao">${esc(Q.sugestao)}</textarea>`)}
+  <div class="sec"><label class="chk"><input type="checkbox" id="q_conf" ${Q.confirma?'checked':''}> Confirmo que as informações descrevem a minha rotina real.</label></div>
+  <div class="erro" id="erro"></div>`;
+  barra(`${D.perfil&&D.perfil.status!=='devolvido'?'<button id="b_volta">Voltar</button>':''}<button class="pri" id="b_env">Enviar questionário</button>`);
+  if($('b_volta'))$('b_volta').onclick=()=>{modo='rel';tela();};
+  $('b_env').onclick=enviarQuest;
+}
+function enviarQuest(){Q.confirma=$('q_conf').checked;
+  const tar=Q.tarefas.filter(t=>t.nome.trim());
+  if(!Q.cargo.trim())return erro('Informe o seu cargo ou função.');
+  if(!Q.jornada.dias.length)return erro('Marque os dias em que você trabalha.');
+  if(!tar.length)return erro('Informe pelo menos uma tarefa que você faz todos os dias.');
+  if(!Q.confirma)return erro('Marque a confirmação no final.');
+  salvar('b_env',async()=>{await chamar('rot_salvar_perfil',{p_token:TOKEN,p_dados:{
+      respostas:{cargo:Q.cargo.trim(),whatsapp:Q.whatsapp.trim(),local:Q.local.trim(),desde:Q.desde,jornada:Q.jornada,semanais:Q.semanais.trim(),mensais:Q.mensais.trim(),
+        sistemas:Q.sistemas,outros_sistemas:Q.outrosSis.trim(),responde_a:Q.responde.trim(),quem_cobre:Q.cobre.trim(),atrapalha:Q.atrapalha.trim(),sugestao:Q.sugestao.trim()},
+      tarefas:tar,numeros:Q.numeros}});
+    D=await chamar('rot_abrir',{p_token:TOKEN});Q=null;R=null;modo='rel';tela();
+    $('app').insertAdjacentHTML('afterbegin','<div class="okbox">✅ Questionário enviado! O seu relatório diário já está pronto aqui embaixo. Preencha no fim de cada expediente.</div>');});
+}
+
+// ================= Relatório diário =================
+function novoR(){const r=(D.relatorios||{})[dia],p=D.perfil;const st={};(r?r.tarefas:[]).forEach(t=>st[t.id]=t);
+  return {entrada:r&&r.entrada?r.entrada.slice(0,5):'',saida_intervalo:r&&r.saida_intervalo?r.saida_intervalo.slice(0,5):'',retorno:r&&r.retorno?r.retorno.slice(0,5):'',saida:r&&r.saida?r.saida.slice(0,5):'',
+    sem_expediente:!!(r&&r.sem_expediente),
+    tarefas:p.tarefas.map(t=>({id:t.id,nome:t.nome,quando:t.quando,comprova:t.comprova,status:(st[t.id]||{}).status||'',obs:(st[t.id]||{}).obs||''})),
+    numeros:Object.assign({},r?r.numeros:{}),extras:r&&r.extras||'',pendencias:r&&r.pendencias||'',problemas:r&&r.problemas||''};}
+function telaRel(){const p=D.perfil;R=R||novoR();const r=(D.relatorios||{})[dia];const ontem=(()=>{const d=new Date(D.hoje+'T12:00:00');d.setDate(d.getDate()-1);return d.toISOString().slice(0,10);})();
+  const tar=R.tarefas.map((t,i)=>`<div class="tar"><div class="tnome">${esc(t.nome)}</div>${t.quando||t.comprova?`<div class="tmeta">${esc([t.quando,t.comprova].filter(Boolean).join(' · '))}</div>`:''}
+    <div class="st">${[['feito','✓ Feito'],['parcial','◐ Parcial'],['nao','✕ Não feito']].map(([k,l])=>`<button class="${k}${t.status===k?' on':''}" data-ra="st|${i}|${k}">${l}</button>`).join('')}</div>
+    ${t.status==='parcial'||t.status==='nao'?`<input data-r="tobs|${i}" value="${esc(t.obs)}" placeholder="Por quê? (obrigatório)" style="margin-top:8px">`:''}</div>`).join('');
+  const nums=(p.numeros||[]).map(n=>`<div><label>${esc(n.nome)}${n.tipo==='valor'?' <span class="dica">(R$)</span>':''}</label><input data-r="num|${esc(n.id)}" inputmode="decimal" value="${esc(R.numeros[n.id]??'')}"></div>`).join('');
+  $('app').innerHTML=`<h1>Relatório do dia</h1><div class="sub">${esc(p.respostas.cargo||'')}${p.status==='aprovado'?'':' · <span style="color:var(--amb)">questionário aguardando revisão do gestor</span>'}</div>
+  <div class="seg"><button class="${dia===D.hoje?'on':''}" data-ra="dia|${D.hoje}">Hoje (${fd(D.hoje)})</button><button class="${dia===ontem?'on':''}" data-ra="dia|${ontem}">Ontem (${fd(ontem)})</button></div>
+  ${r?`<div class="okbox">✅ Relatório de ${fd(dia)} enviado às ${new Date(r.alterado_em||r.enviado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}. Se precisar, corrija e envie de novo.</div>`:''}
+  <div class="sec"><label class="chk"><input type="checkbox" id="r_sem" ${R.sem_expediente?'checked':''}> Não trabalhei neste dia (folga, falta, atestado, feriado)</label>
+    ${R.sem_expediente?'<label>Motivo</label><input data-r="problemas" value="'+esc(R.problemas)+'">':''}</div>
+  ${R.sem_expediente?'':`
+  <div class="sec"><h2>Horários</h2><div class="quatro">${[['entrada','Entrada'],['saida_intervalo','Saída almoço'],['retorno','Volta almoço'],['saida','Saída']].map(([k,l])=>`<div><label>${l}</label><input type="time" data-r="${k}" value="${esc(R[k])}"></div>`).join('')}</div></div>
+  <div class="sec"><h2>Tarefas do dia</h2><div class="sub">Marque como ficou cada uma.</div>${tar}</div>
+  ${nums?`<div class="sec"><h2>Números do dia</h2><div class="duas">${nums}</div></div>`:''}
+  <div class="sec"><h2>Mais alguma coisa?</h2>
+    <label>Fiz também <span class="dica">(tarefas fora da lista)</span></label><textarea data-r="extras">${esc(R.extras)}</textarea>
+    <label>Ficou pendente para amanhã</label><textarea data-r="pendencias">${esc(R.pendencias)}</textarea>
+    <label>Problemas, ocorrências ou avisos para o gestor</label><textarea data-r="problemas">${esc(R.problemas)}</textarea></div>`}
+  <div class="erro" id="erro"></div>
+  <div style="text-align:center;margin:18px 0"><button class="link" id="b_quest">Minha rotina mudou? Atualizar o questionário</button></div>`;
+  barra(`<button class="pri" id="b_rel">${r?'Atualizar relatório':'Enviar relatório'}</button>`);
+  $('b_rel').onclick=enviarRel;$('b_quest').onclick=()=>{Q=null;modo='quest';tela();};
+  $('r_sem').onchange=e=>{R.sem_expediente=e.target.checked;telaRel();};
+}
+function enviarRel(){
+  if(!R.sem_expediente){if(!R.entrada)return erro('Informe o horário de entrada.');
+    const f=R.tarefas.find(t=>!t.status);if(f)return erro('Marque como ficou a tarefa: '+f.nome);
+    const o=R.tarefas.find(t=>(t.status==='parcial'||t.status==='nao')&&!t.obs.trim());if(o)return erro('Explique por que a tarefa não foi concluída: '+o.nome);}
+  else if(!R.problemas.trim())return erro('Informe o motivo de não ter trabalhado.');
+  const nums={};Object.entries(R.numeros).forEach(([k,v])=>{const s=String(v).trim();if(s==='')return;const n=s.includes(',')?+s.replace(/\./g,'').replace(',','.'):+s;nums[k]=isNaN(n)?s:n;});
+  salvar('b_rel',async()=>{await chamar('rot_salvar_relatorio',{p_token:TOKEN,p_data:dia,p_dados:{entrada:R.entrada,saida_intervalo:R.saida_intervalo,retorno:R.retorno,saida:R.saida,sem_expediente:R.sem_expediente,
+      tarefas:R.tarefas.map(t=>({id:t.id,nome:t.nome,status:t.status||null,obs:t.obs})),numeros:nums,extras:R.extras,pendencias:R.pendencias,problemas:R.problemas}});
+    D=await chamar('rot_abrir',{p_token:TOKEN});R=null;telaRel();});
+}
+
+// ================= comum =================
+function barra(h){$('barra_in').innerHTML=h;$('barra').classList.remove('hidden');}
+function erro(m){const e=$('erro');if(e){e.textContent=m;e.scrollIntoView({behavior:'smooth',block:'center'});}}
+async function salvar(btn,fn){if(salvando)return;salvando=true;const b=$(btn),t=b.textContent;b.disabled=true;b.textContent='Enviando…';
+  try{await fn();}catch(e){erro(e.message);}finally{salvando=false;if(document.body.contains(b)){b.disabled=false;b.textContent=t;}}}
+document.addEventListener('input',e=>{const q=e.target.dataset.q,r=e.target.dataset.r;
+  if(q&&Q){const [k,i]=q.split('|');if(k==='tn')Q.tarefas[+i].nome=e.target.value;else if(k==='tq')Q.tarefas[+i].quando=e.target.value;else if(k==='tc')Q.tarefas[+i].comprova=e.target.value;
+    else if(k==='j')Q.jornada[i]=e.target.value;else Q[k]=e.target.value;}
+  if(r&&R){const [k,i]=r.split('|');if(k==='tobs')R.tarefas[+i].obs=e.target.value;else if(k==='num')R.numeros[i]=e.target.value;else R[k]=e.target.value;}
+});
+document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')e.target.dispatchEvent(new Event('input',{bubbles:true}));});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-qa],[data-ra]');if(!b)return;
+  if(b.dataset.qa){const [a,x]=b.dataset.qa.split('|');
+    if(a==='dia'){const L=Q.jornada.dias;Q.jornada.dias=L.includes(x)?L.filter(d=>d!==x):[...L,x];}
+    if(a==='tadd')Q.tarefas.push({nome:'',quando:'',comprova:''});
+    if(a==='trm'){Q.tarefas.splice(+x,1);if(!Q.tarefas.length)Q.tarefas.push({nome:'',quando:'',comprova:''});}
+    if(a==='num'){const n=NUM.find(z=>z[0]===x);Q.numeros=Q.numeros.some(z=>z.id===x)?Q.numeros.filter(z=>z.id!==x):[...Q.numeros,{id:n[0],nome:n[1],tipo:n[2]}];}
+    if(a==='numrm')Q.numeros=Q.numeros.filter(z=>z.id!==x);
+    if(a==='numadd'){const v=$('q_outro').value.trim();if(!v)return;Q.numeros.push({id:'outro_'+Date.now().toString(36),nome:v,tipo:'qtd'});}
+    if(a==='sis')Q.sistemas=Q.sistemas.includes(x)?Q.sistemas.filter(s=>s!==x):[...Q.sistemas,x];
+    Q.confirma=$('q_conf')?$('q_conf').checked:Q.confirma;const y=window.scrollY;telaQuest();window.scrollTo(0,y);
+    if(a==='tadd'){const ins=document.querySelectorAll('[data-q^="tn|"]');ins[ins.length-1].focus();}return;}
+  const [a,x,y]=b.dataset.ra.split('|');
+  if(a==='dia'){dia=x;R=null;telaRel();return;}
+  if(a==='st'){R.tarefas[+x].status=y;const s=window.scrollY;telaRel();window.scrollTo(0,s);if(y!=='feito'){const i=document.querySelector(`[data-r="tobs|${x}"]`);if(i)i.focus({preventScroll:true});}}
+});
+iniciar();
+</script>
+</body>
+</html>

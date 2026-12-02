@@ -95,12 +95,12 @@ function abaADM(){
   if(!ADM.ok)return `<div class="vazio" style="margin-top:14px">${ADM.erro==='banco'?'A página ADM TudoMix ainda não foi ativada no banco de dados. Assim que o administrador concluir a configuração, ela aparece aqui.':'Não foi possível carregar a página ADM. Toque em Atualizar.'}</div>`;
   if(!admPode())return `<div class="vazio" style="margin-top:14px">Seu usuário ainda não tem acesso à página ADM TudoMix. Peça a liberação ao Iago.</div>`;
   const subs=[['geral','Visão geral'],['notas','Notas fiscais'],['movs','Despesas e movimentações'],['ponto','Ponto dos funcionários'],['rel','Relatórios diários e semanais'],['pend','Pendências e documentos']];
-  if(ADM.master)subs.push(['cfg','Acessos e histórico']);
+  if(ADM.master)subs.push(['equipe','Equipe · rotina diária'],['cfg','Acessos e histórico']);
   const nPend=admPendLista().filter(p=>p.responsavel===(ADM.master?'iago':'juliana')).length;
-  const conteudo={geral:admGeral,notas:admNotas,movs:admMovs,ponto:admPonto,rel:admRelatorio,pend:admPendencias,cfg:admConfig}[admSub]||admGeral;
+  const conteudo={geral:admGeral,notas:admNotas,movs:admMovs,ponto:admPonto,rel:admRelatorio,pend:admPendencias,cfg:admConfig,equipe:admEquipe}[admSub]||admGeral;
   return `<div class="e04-topo"><b>📋 ADM TudoMix</b> · ${ADM.master?'Administrador master — conferência':'Rotina administrativa'}${ADM.master?'':' · '+esc(ADM.eu?ADM.eu.nome:'')}</div>
   <nav class="abas" style="padding-top:6px">${subs.map(([k,l])=>`<button class="${admSub===k?'on':''}" data-ad="sub|${k}">${l}${k==='pend'&&nPend?` <span class="badge b-venc">${nPend}</span>`:''}</button>`).join('')}</nav>
-  ${admSub==='cfg'?'':admFiltros()}${conteudo()}`;
+  ${admSub==='cfg'?'':admSub==='equipe'?admFiltrosEmp():admFiltros()}${conteudo()}`;
 }
 function admFiltros(){const emps=admEmpsAtivas();
   return `<div class="barra" style="align-items:center">
@@ -108,6 +108,11 @@ function admFiltros(){const emps=admEmpsAtivas();
     <select id="adf_uni" style="max-width:200px"><option value="">Todas as unidades</option>${admOpts(admUnisDe(admF.emp),admF.uni,null,u=>emps.length>1&&!admF.emp?admEmp(u.empresa_id).nome+' · '+u.nome:u.nome)}</select>
     <label class="meta">De</label><input id="adf_de" type="date" value="${admF.de}" style="max-width:150px"><label class="meta">até</label><input id="adf_ate" type="date" value="${admF.ate}" style="max-width:150px">
     <div class="chips"><button data-ad="per|hoje">Hoje</button><button data-ad="per|sem">Esta semana</button><button data-ad="per|ant">Semana passada</button><button data-ad="per|mes">Este mês</button></div></div>`;}
+
+function admFiltrosEmp(){const emps=admEmpsAtivas();
+  return `<div class="barra" style="align-items:center">
+    <select id="adf_emp" style="max-width:200px">${emps.length>1?'<option value="">Todas as empresas</option>':''}${admOpts(emps,admF.emp)}</select>
+    <select id="adf_uni" style="max-width:200px"><option value="">Todas as unidades</option>${admOpts(admUnisDe(admF.emp),admF.uni,null,u=>emps.length>1&&!admF.emp?admEmp(u.empresa_id).nome+' · '+u.nome:u.nome)}</select></div>`;}
 
 // ---------- Visão geral ----------
 function admKpi(id,n,l,alerta){return `<div class="kpi clk${alerta?' kv':''}" data-ad="kpi|${id}"><div class="n">${n}</div><div class="l">${l}</div></div>`;}
@@ -594,3 +599,128 @@ document.addEventListener('input',e=>{const id=e.target.id||'';if(!$('app').cont
   if(id==='adf_robs'){const f=admFechAtual();if(f)admRel.obs[f.id]=e.target.value;return;}
   if(id==='adf_q'||id==='adf_hq'){if(id==='adf_q')admQ=e.target.value;else admHistQ=e.target.value;const p=e.target.selectionStart;render();const b=$(id);if(b){b.focus();b.setSelectionRange(p,p);}}
 });
+
+// ================= Equipe · rotina diária (questionário inicial + relatório diário) =================
+// Só o administrador master vê. Cada funcionário tem um link próprio (rotina.html?t=...).
+let ROT={ok:false,erro:'',links:[],perfis:[],rels:[],conf:[]},admEqData='';
+const ROT_ST={enviado:['Aguardando sua revisão','b-hoje'],aprovado:['Aprovado','b-rec'],devolvido:['Devolvido p/ ajuste','b-venc']};
+const ROT_DIAS={seg:'seg',ter:'ter',qua:'qua',qui:'qui',sex:'sex',sab:'sáb',dom:'dom'};
+async function carregarROT(){if(!ADM.master)return;
+  try{const [links,perfis,rels,conf]=await Promise.all([sb.from('rot_links').select('*').then(admR),sb.from('rot_perfis').select('*').then(admR),
+      tudo(()=>sb.from('rot_relatorios').select('*').order('data',{ascending:false})),sb.from('rot_conferencias').select('*').order('data',{ascending:false}).limit(400).then(admR)]);
+    ROT={ok:true,erro:'',links,perfis,rels,conf};}
+  catch(e){console.error(e);ROT.ok=false;ROT.erro=/does not exist|schema cache|Could not find/i.test(e.message||'')?'banco':'erro';}}
+const _carregarADM=carregarADM;carregarADM=async function(){await _carregarADM();await carregarROT();};
+function rotLink(fid){const l=ROT.links.find(x=>x.funcionario_id===+fid);if(!l)return '';return location.origin+location.pathname.replace(/[^/]*$/,'')+'rotina.html?t='+l.token;}
+function rotPerfil(fid){return ROT.perfis.find(p=>p.funcionario_id===+fid);}
+function rotRel(fid,d){return ROT.rels.find(r=>r.funcionario_id===+fid&&r.data===d);}
+function rotDiaSem(d){return ['dom','seg','ter','qua','qui','sex','sab'][admDt(d).getDay()];}
+function rotTrabalha(p,d){const dias=p&&p.respostas&&p.respostas.jornada&&p.respostas.jornada.dias;return !dias||!dias.length||dias.includes(rotDiaSem(d));}
+function rotPct(r){const T=(r.tarefas||[]).filter(t=>t.status);if(!T.length)return null;return Math.round(T.reduce((a,t)=>a+(t.status==='feito'?1:t.status==='parcial'?.5:0),0)/T.length*100);}
+function rotMin(t){if(!t)return null;const [h,m]=String(t).split(':');return +h*60+(+m);}
+function rotAlertasRel(p,r){const A=[];if(!r||r.sem_expediente)return A;const j=(p&&p.respostas&&p.respostas.jornada)||{};
+  const e=rotMin(r.entrada),je=rotMin(j.entrada),s=rotMin(r.saida),js=rotMin(j.saida);
+  if(e!=null&&je!=null&&e-je>10)A.push('entrada '+(e-je)+' min depois do combinado');
+  if(s!=null&&js!=null&&js-s>10)A.push('saída '+(js-s)+' min antes do combinado');
+  if(!r.saida)A.push('sem horário de saída');
+  const n=(r.tarefas||[]).filter(t=>t.status==='nao').length,pa=(r.tarefas||[]).filter(t=>t.status==='parcial').length;
+  if(n)A.push(n+' tarefa(s) não feita(s)');if(pa)A.push(pa+' parcial(is)');if(r.problemas)A.push('relatou problema');return A;}
+function rotFuncs(){return ADM.func.filter(f=>f.ativo&&(!admF.emp||f.empresa_id===+admF.emp)&&(!admF.uni||f.unidade_id===+admF.uni));}
+
+function admEquipe(){if(!admEqData)admEqData=hoje();
+  if(!ROT.ok)return `<div class="vazio">${ROT.erro==='banco'?'A rotina dos funcionários ainda não foi ativada no banco. Rode o arquivo <b>sql/rotina_funcionarios.sql</b> no SQL Editor do Supabase e toque em Atualizar.':'Não foi possível carregar a rotina dos funcionários. Toque em Atualizar.'}</div>`;
+  const d=admEqData,F=rotFuncs();const resp=F.filter(f=>rotPerfil(f.id)),aguard=F.filter(f=>{const p=rotPerfil(f.id);return p&&p.status==='enviado';});
+  const escala=F.filter(f=>rotTrabalha(rotPerfil(f.id),d)),env=escala.filter(f=>rotRel(f.id,d)),falta=escala.filter(f=>rotPerfil(f.id)&&!rotRel(f.id,d));
+  const C=ROT.conf.filter(c=>c.data===d&&(!admF.emp||c.empresa_id===+admF.emp));
+  const card=f=>{const p=rotPerfil(f.id),r=rotRel(f.id,d),pct=r&&!r.sem_expediente?rotPct(r):null,al=rotAlertasRel(p,r),l=ROT.links.find(x=>x.funcionario_id===f.id);
+    const qb=p?`<span class="badge ${ROT_ST[p.status][1]}">${ROT_ST[p.status][0]}</span>`:'<span class="badge b-can">Questionário não respondido</span>';
+    const rb=!p?'':r?(r.sem_expediente?'<span class="badge b-can">Não trabalhou</span>':`<span class="badge ${pct>=90?'b-rec':pct>=60?'b-hoje':'b-venc'}">Relatório ${pct!=null?pct+'%':''}</span>`):rotTrabalha(p,d)?'<span class="badge b-venc">Relatório não enviado</span>':'<span class="badge b-can">Folga na escala</span>';
+    return `<div class="card"><div style="flex:1;min-width:0"><div class="t">${esc(f.nome)} ${qb} ${rb}</div>
+      <div class="meta">${esc((p&&p.respostas.cargo)||'')}${f.unidade_id?' · '+esc(admUni(f.unidade_id).nome):''}${r?' · enviado '+new Date(r.alterado_em||r.enviado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${l&&!l.ativo?' · <b style="color:var(--red)">link desativado</b>':''}</div>
+      ${al.length?`<div class="warn">⚠ ${esc(al.join(' · '))}</div>`:''}${r&&r.pendencias?`<div class="meta">Pendente: ${esc(r.pendencias)}</div>`:''}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${r?`<button class="small primary" data-eq="rel|${f.id}">Ver relatório</button>`:''}${p?`<button class="small" data-eq="quest|${f.id}">Questionário</button>`:''}
+      <button class="small" data-eq="wa|${f.id}">Enviar link</button><button class="small" data-eq="lk|${f.id}">⋯</button></div></div>`;};
+  return `<div class="barra" style="align-items:flex-end"><div class="campo" style="margin:0"><label>Dia</label><input type="date" id="adf_eqdata" value="${d}" max="${hoje()}"></div>
+    <button data-eq="todos|">Copiar todos os links</button><button data-eq="n8n|">Conferência automática (n8n)</button><button data-ad="func|">+ Funcionário</button></div>
+  <div class="resumo">
+    <div class="kpi"><div class="n">${un(env.length)}/${un(escala.length)}</div><div class="l">Relatórios enviados em ${fd(d)}</div></div>
+    <div class="kpi${falta.length?' kv':''}"><div class="n">${un(falta.length)}</div><div class="l">Faltando enviar${falta.length?': '+esc(falta.map(f=>f.nome.split(' ')[0]).join(', ')):''}</div></div>
+    <div class="kpi"><div class="n">${un(resp.length)}/${un(F.length)}</div><div class="l">Questionários respondidos</div></div>
+    <div class="kpi${aguard.length?' kv':''}"><div class="n">${un(aguard.length)}</div><div class="l">Questionários aguardando sua revisão</div></div></div>
+  ${C.length?C.map(c=>`<div class="total"><b>🤖 Conferência da IA · ${esc(admEmp(c.empresa_id).nome)} · ${fd(c.data)}</b><div style="white-space:pre-wrap;margin-top:6px">${esc(c.texto||'')}</div>
+     ${(c.alertas||[]).length?`<div style="margin-top:6px">${c.alertas.map(a=>`<div class="${a.gravidade==='alta'?'warn':'meta'}">• <b>${esc(a.funcionario||'')}</b> ${esc(a.detalhe||a.tipo||'')}</div>`).join('')}</div>`:''}</div>`).join('')
+   :`<div class="meta" style="margin:6px 0 10px">A conferência da IA de ${fd(d)} aparece aqui quando o n8n rodar (todo dia às 20h).</div>`}
+  <h3>Funcionários</h3>${F.length?`<div class="lista">${F.map(card).join('')}</div>`:'<div class="vazio">Nenhum funcionário ativo nesta empresa. Toque em <b>+ Funcionário</b>.</div>'}`;
+}
+
+function rotMsg(f){const link=rotLink(f.id);const p=rotPerfil(f.id);
+  return `Olá, ${f.nome.split(' ')[0]}! Este é o seu link da rotina diária da Tudo Mix:\n${link}\n\n`+
+    (p?'Todo dia, no fim do expediente, abra o link e preencha o relatório do dia (leva 2 minutos).':'1) Abra o link e responda o questionário inicial sobre a sua rotina (uns 10 minutos).\n2) Depois, todo dia no fim do expediente, preencha o relatório do dia (2 minutos).')+
+    '\n\nGuarde este link: ele é só seu, não compartilhe.';}
+function rotCopiar(t,ok){navigator.clipboard.writeText(t).then(()=>toast(ok||'Copiado.'),()=>prompt('Copie:',t));}
+
+function rotLinkMenu(fid){const f=admFunc(fid),l=ROT.links.find(x=>x.funcionario_id===+fid)||{};
+  abrir(`<h2>Link de ${esc(f.nome)}</h2><div class="sub">O funcionário usa este link para o questionário inicial e o relatório diário. Não precisa de login.</div>
+  <div class="campo"><label>Link</label><input value="${esc(rotLink(fid))}" readonly onclick="this.select()"></div>
+  <div class="campo"><label>WhatsApp do funcionário</label><input id="rl_wa" value="${esc(l.whatsapp||'')}" inputmode="tel" placeholder="(65) 99999-9999"></div>
+  <div class="erro"></div><div class="rodape" style="flex-wrap:wrap"><button id="cx">Voltar</button><button id="rl_novo">Gerar novo link</button><button id="rl_at">${l.ativo===false?'Reativar link':'Desativar link'}</button><button class="primary" id="ok">Salvar WhatsApp</button></div>`);
+  const M=$('modal');$('cx').onclick=fechar;
+  $('ok').onclick=()=>rodar($('ok'),async()=>{await rpc('rot_link',{p_func:+fid,p_novo:false,p_whatsapp:val('rl_wa')});await admRecarregar();toast('WhatsApp salvo.');fechar();});
+  $('rl_novo').onclick=()=>confirmar('Gerar novo link','O link antigo de '+f.nome+' para de funcionar. Os relatórios já enviados continuam guardados.','Gerar novo link',async()=>{await rpc('rot_link',{p_func:+fid,p_novo:true});await admRecarregar();rotLinkMenu(fid);toast('Novo link gerado. Envie para o funcionário.');});
+  $('rl_at').onclick=()=>rodar($('rl_at'),async()=>{await rpc('rot_link',{p_func:+fid,p_novo:false,p_ativo:l.ativo===false});await admRecarregar();fechar();toast(l.ativo===false?'Link reativado.':'Link desativado.');});}
+
+function rotEnviarWA(fid){const f=admFunc(fid),l=ROT.links.find(x=>x.funcionario_id===+fid)||{};const p=rotPerfil(fid);
+  let num=String(l.whatsapp||(p&&p.respostas.whatsapp)||'').replace(/\D/g,'');if(num&&num.length<=11)num='55'+num;
+  const txt=rotMsg(f);if(!rotLink(fid)){toast('Este funcionário ainda não tem link. Toque em Atualizar.');return;}
+  if(num)window.open('https://wa.me/'+num+'?text='+encodeURIComponent(txt),'_blank','noopener');else{rotCopiar(txt,'Mensagem com o link copiada. Cole no WhatsApp do funcionário.');}}
+
+function rotVerQuest(fid){const f=admFunc(fid),p=rotPerfil(fid);if(!p)return;const r=p.respostas||{},j=r.jornada||{};
+  let T=JSON.parse(JSON.stringify(p.tarefas||[])),N=JSON.parse(JSON.stringify(p.numeros||[]));
+  const linha=(k,v)=>v?`<div class="lin"><span class="meta" style="margin:0">${k}</span><span>${esc(v)}</span></div>`:'';
+  const desenhar=()=>{$('rq_t').innerHTML=T.map((t,i)=>`<div style="display:flex;gap:6px;margin:4px 0"><input data-rqt="${i}" value="${esc(t.nome)}"><button class="small danger" data-rqx="${i}">✕</button></div>`).join('')+'<button class="small" id="rq_add">+ Tarefa</button>';
+    $('rq_n').innerHTML=N.length?N.map((n,i)=>`<span class="badge b-can" style="margin:2px">${esc(n.nome)} <button class="link" data-rqnx="${i}">✕</button></span>`).join(''):'<span class="meta">Nenhum número.</span>';
+    $('rq_t').querySelectorAll('[data-rqt]').forEach(el=>el.oninput=()=>T[+el.dataset.rqt].nome=el.value);
+    $('rq_t').querySelectorAll('[data-rqx]').forEach(el=>el.onclick=()=>{T.splice(+el.dataset.rqx,1);desenhar();});
+    $('rq_n').querySelectorAll('[data-rqnx]').forEach(el=>el.onclick=()=>{N.splice(+el.dataset.rqnx,1);desenhar();});
+    $('rq_add').onclick=()=>{T.push({id:'g'+Date.now().toString(36),nome:'',quando:null,comprova:null});desenhar();const L=$('rq_t').querySelectorAll('[data-rqt]');L[L.length-1].focus();};};
+  abrir(`<h2>Questionário · ${esc(f.nome)} <span class="badge ${ROT_ST[p.status][1]}">${ROT_ST[p.status][0]}</span></h2><div class="sub">Enviado em ${fd(p.enviado_em)}. Ajuste as tarefas se precisar: o relatório diário do funcionário passa a usar a lista aprovada.</div>
+  <div class="tab">${linha('Cargo',r.cargo)}${linha('WhatsApp',r.whatsapp)}${linha('Local',r.local)}${linha('Desde',r.desde)}
+   ${linha('Dias',(j.dias||[]).map(x=>ROT_DIAS[x]||x).join(', '))}${linha('Horário',[j.entrada,j.saida_intervalo&&'almoço '+j.saida_intervalo+'–'+(j.retorno||'?'),j.saida].filter(Boolean).join(' · '))}
+   ${linha('Toda semana',r.semanais)}${linha('Todo mês',r.mensais)}${linha('Sistemas',[...(r.sistemas||[]),r.outros_sistemas].filter(Boolean).join(', '))}
+   ${linha('Responde a',r.responde_a)}${linha('Quem cobre',r.quem_cobre)}${linha('O que atrapalha',r.atrapalha)}${linha('Sugestão',r.sugestao)}</div>
+  <h3>Tarefas diárias (checklist do relatório)</h3><div id="rq_t"></div>
+  <h3>Números que informa</h3><div id="rq_n"></div>
+  <div class="campo" style="margin-top:10px"><label>Observação para o funcionário <span class="meta">(obrigatória para devolver)</span></label><textarea id="rq_obs">${esc(p.obs_gestor||'')}</textarea></div>
+  <div class="erro"></div><div class="rodape"><button id="cx">Voltar</button><button class="danger" id="rq_dev">Devolver p/ ajuste</button><button class="primary" id="ok">Aprovar</button></div>`,true);
+  desenhar();$('cx').onclick=fechar;
+  const salvar=(st,btn)=>rodar(btn,async()=>{const t=T.filter(x=>x.nome.trim()).map(x=>({...x,nome:x.nome.trim()}));if(!t.length)throw new Error('Deixe pelo menos uma tarefa.');
+    await rpc('rot_revisar_perfil',{p_func:+fid,p_tarefas:t,p_numeros:N,p_status:st,p_obs:val('rq_obs')||null});await admRecarregar();fechar();toast(st==='aprovado'?'Questionário aprovado.':'Devolvido. O funcionário verá o pedido de ajuste ao abrir o link.');});
+  $('ok').onclick=()=>salvar('aprovado',$('ok'));$('rq_dev').onclick=()=>salvar('devolvido',$('rq_dev'));}
+
+function rotVerRel(fid){const f=admFunc(fid),p=rotPerfil(fid),r=rotRel(fid,admEqData);if(!r)return;const j=(p&&p.respostas.jornada)||{};
+  const h=t=>t?String(t).slice(0,5):'—';const ic={feito:'✅',parcial:'🟡',nao:'❌'};const al=rotAlertasRel(p,r);
+  const nomesN={};((p&&p.numeros)||[]).forEach(n=>nomesN[n.id]=n);
+  abrir(`<h2>Relatório · ${esc(f.nome)} · ${fd(r.data)}</h2><div class="sub">Enviado ${new Date(r.enviado_em).toLocaleString('pt-BR')}${r.alterado_em?' · corrigido '+new Date(r.alterado_em).toLocaleString('pt-BR'):''}</div>
+  ${al.length?`<div class="ia-av">⚠ ${esc(al.join(' · '))}</div>`:''}
+  ${r.sem_expediente?`<div class="total">Não trabalhou neste dia. Motivo: ${esc(r.problemas||'—')}</div>`:`
+  <div class="total">Entrada <b>${h(r.entrada)}</b> · almoço <b>${h(r.saida_intervalo)}–${h(r.retorno)}</b> · saída <b>${h(r.saida)}</b>${j.entrada?`<div class="meta">Combinado: ${esc(j.entrada)}${j.saida?' às '+esc(j.saida):''}</div>`:''}</div>
+  <h3>Tarefas (${rotPct(r)??'—'}%)</h3><div class="tab">${(r.tarefas||[]).map(t=>`<div class="lin"><span>${ic[t.status]||'•'} ${esc(t.nome)}</span><span class="meta" style="margin:0">${esc(t.obs||'')}</span></div>`).join('')}</div>
+  ${Object.keys(r.numeros||{}).length?`<h3>Números</h3><div class="tab">${Object.entries(r.numeros).map(([k,v])=>`<div class="lin"><span>${esc((nomesN[k]||{}).nome||k)}</span><b>${(nomesN[k]||{}).tipo==='valor'&&!isNaN(+v)?brl(+v):esc(v)}</b></div>`).join('')}</div>`:''}
+  ${r.extras?`<h3>Fez também</h3><div class="total" style="white-space:pre-wrap">${esc(r.extras)}</div>`:''}
+  ${r.pendencias?`<h3>Pendente para o próximo dia</h3><div class="total" style="white-space:pre-wrap">${esc(r.pendencias)}</div>`:''}
+  ${r.problemas?`<h3>Problemas / avisos</h3><div class="ia-av" style="white-space:pre-wrap">${esc(r.problemas)}</div>`:''}`}
+  <div class="rodape"><button id="cx">Fechar</button></div>`,true);$('cx').onclick=fechar;}
+
+async function rotN8n(nova){let ch='';try{ch=await rpc('rot_chave',{p_nova:!!nova});}catch(e){toast(msgErro(e));return;}
+  const c=(id,v)=>`<div class="campo"><label>${id}</label><div style="display:flex;gap:6px"><input value="${esc(v)}" readonly onclick="this.select()"><button class="small" data-cp="${esc(v)}">Copiar</button></div></div>`;
+  abrir(`<h2>Conferência automática (n8n)</h2><div class="sub">Todo dia às 20h o n8n puxa os relatórios, a IA confere tarefas, horários e números com o sistema, grava a conferência aqui e manda o resumo para você. Cole estes dados no nó <b>Configuração</b> do fluxo.</div>
+  ${c('supabase_url',SUPABASE_URL)}${c('supabase_key',SUPABASE_KEY)}${c('chave_n8n',ch)}
+  <div class="meta">A chave dá acesso só à leitura dos relatórios e à gravação da conferência. Se ela vazar, gere outra e atualize o n8n.</div>
+  <div class="erro"></div><div class="rodape"><button id="cx">Fechar</button><button class="danger" id="n8_nova">Gerar nova chave</button></div>`);
+  $('cx').onclick=fechar;$('modal').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>rotCopiar(b.dataset.cp));
+  $('n8_nova').onclick=()=>confirmar('Gerar nova chave','A chave atual para de funcionar e o n8n precisa ser atualizado com a nova.','Gerar nova chave',()=>rotN8n(true));}
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-eq]');if(!t||!$('app').contains(t))return;const [a,x]=t.dataset.eq.split('|');
+  if(a==='rel')return rotVerRel(+x);if(a==='quest')return rotVerQuest(+x);if(a==='wa')return rotEnviarWA(+x);if(a==='lk')return rotLinkMenu(+x);if(a==='n8n')return rotN8n(false);
+  if(a==='todos'){const F=rotFuncs().filter(f=>rotLink(f.id));if(!F.length)return toast('Nenhum funcionário com link.');rotCopiar(F.map(f=>f.nome+': '+rotLink(f.id)).join('\n'),F.length+' link(s) copiados.');}});
+document.addEventListener('change',e=>{if(e.target.id==='adf_eqdata'){admEqData=e.target.value||hoje();render();}});
