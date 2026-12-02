@@ -625,7 +625,9 @@ function rotAlertasRel(p,r){const A=[];if(!r||r.sem_expediente)return A;const j=
   if(!r.saida)A.push('sem horário de saída');
   const n=(r.tarefas||[]).filter(t=>t.status==='nao').length,pa=(r.tarefas||[]).filter(t=>t.status==='parcial').length;
   if(n)A.push(n+' tarefa(s) não feita(s)');if(pa)A.push(pa+' parcial(is)');if(r.problemas)A.push('relatou problema');return A;}
-function rotFuncs(){return ADM.func.filter(f=>f.ativo&&(!admF.emp||f.empresa_id===+admF.emp)&&(!admF.uni||f.unidade_id===+admF.uni));}
+let rotForaVer=false;
+function rotNaRotina(f){const l=ROT.links.find(x=>x.funcionario_id===f.id);return !l||l.ativo;}
+function rotFuncs(todos){return ADM.func.filter(f=>f.ativo&&(todos||rotNaRotina(f))&&(!admF.emp||f.empresa_id===+admF.emp)&&(!admF.uni||f.unidade_id===+admF.uni));}
 
 function admEquipe(){if(!admEqData)admEqData=hoje();
   if(!ROT.ok)return `<div class="vazio">${ROT.erro==='banco'?'A rotina dos funcionários ainda não foi ativada no banco. Rode o arquivo <b>sql/rotina_funcionarios.sql</b> no SQL Editor do Supabase e toque em Atualizar.':'Não foi possível carregar a rotina dos funcionários. Toque em Atualizar.'}</div>`;
@@ -636,7 +638,7 @@ function admEquipe(){if(!admEqData)admEqData=hoje();
     const qb=p?`<span class="badge ${ROT_ST[p.status][1]}">${ROT_ST[p.status][0]}</span>`:'<span class="badge b-can">Questionário não respondido</span>';
     const rb=!p?'':r?(r.sem_expediente?'<span class="badge b-can">Não trabalhou</span>':`<span class="badge ${pct>=90?'b-rec':pct>=60?'b-hoje':'b-venc'}">Relatório ${pct!=null?pct+'%':''}</span>`):rotTrabalha(p,d)?'<span class="badge b-venc">Relatório não enviado</span>':'<span class="badge b-can">Folga na escala</span>';
     return `<div class="card"><div style="flex:1;min-width:0"><div class="t">${esc(f.nome)} ${qb} ${rb}</div>
-      <div class="meta">${esc((p&&p.respostas.cargo)||'')}${f.unidade_id?' · '+esc(admUni(f.unidade_id).nome):''}${r?' · enviado '+new Date(r.alterado_em||r.enviado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${l&&!l.ativo?' · <b style="color:var(--red)">link desativado</b>':''}</div>
+      <div class="meta">${esc((p&&p.respostas.cargo)||'')}${f.unidade_id?' · '+esc(admUni(f.unidade_id).nome):''}${r?' · enviado '+new Date(r.alterado_em||r.enviado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</div>
       ${al.length?`<div class="warn">⚠ ${esc(al.join(' · '))}</div>`:''}${r&&r.pendencias?`<div class="meta">Pendente: ${esc(r.pendencias)}</div>`:''}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${r?`<button class="small primary" data-eq="rel|${f.id}">Ver relatório</button>`:''}${p?`<button class="small" data-eq="quest|${f.id}">Questionário</button>`:''}
       <button class="small" data-eq="wa|${f.id}">Enviar link</button><button class="small" data-eq="lk|${f.id}">⋯</button></div></div>`;};
@@ -650,7 +652,8 @@ function admEquipe(){if(!admEqData)admEqData=hoje();
   ${C.length?C.map(c=>`<div class="total"><b>🤖 Conferência da IA · ${esc(admEmp(c.empresa_id).nome)} · ${fd(c.data)}</b><div style="white-space:pre-wrap;margin-top:6px">${esc(c.texto||'')}</div>
      ${(c.alertas||[]).length?`<div style="margin-top:6px">${c.alertas.map(a=>`<div class="${a.gravidade==='alta'?'warn':'meta'}">• <b>${esc(a.funcionario||'')}</b> ${esc(a.detalhe||a.tipo||'')}</div>`).join('')}</div>`:''}</div>`).join('')
    :`<div class="meta" style="margin:6px 0 10px">A conferência da IA de ${fd(d)} aparece aqui quando o n8n rodar (todo dia às 20h).</div>`}
-  <h3>Funcionários</h3>${F.length?`<div class="lista">${F.map(card).join('')}</div>`:'<div class="vazio">Nenhum funcionário ativo nesta empresa. Toque em <b>+ Funcionário</b>.</div>'}`;
+  <h3>Funcionários</h3>${F.length?`<div class="lista">${F.map(card).join('')}</div>`:'<div class="vazio">Nenhum funcionário ativo nesta empresa. Toque em <b>+ Funcionário</b>.</div>'}
+  ${(()=>{const fora=rotFuncs(true).filter(f=>!rotNaRotina(f));return fora.length?`<div class="meta" style="margin-top:12px">Fora da rotina diária: ${fora.map(f=>`<button class="link" data-eq="lk|${f.id}">${esc(f.nome)}</button>`).join(', ')} <span class="meta">(toque para reativar)</span></div>`:'';})()}`;
 }
 
 function rotMsg(f){const link=rotLink(f.id);const p=rotPerfil(f.id);
@@ -663,11 +666,11 @@ function rotLinkMenu(fid){const f=admFunc(fid),l=ROT.links.find(x=>x.funcionario
   abrir(`<h2>Link de ${esc(f.nome)}</h2><div class="sub">O funcionário usa este link para o questionário inicial e o relatório diário. Não precisa de login.</div>
   <div class="campo"><label>Link</label><input value="${esc(rotLink(fid))}" readonly onclick="this.select()"></div>
   <div class="campo"><label>WhatsApp do funcionário</label><input id="rl_wa" value="${esc(l.whatsapp||'')}" inputmode="tel" placeholder="(65) 99999-9999"></div>
-  <div class="erro"></div><div class="rodape" style="flex-wrap:wrap"><button id="cx">Voltar</button><button id="rl_novo">Gerar novo link</button><button id="rl_at">${l.ativo===false?'Reativar link':'Desativar link'}</button><button class="primary" id="ok">Salvar WhatsApp</button></div>`);
+  <div class="erro"></div><div class="rodape" style="flex-wrap:wrap"><button id="cx">Voltar</button><button id="rl_novo">Gerar novo link</button><button id="rl_at">${l.ativo===false?'Voltar para a rotina':'Tirar da rotina'}</button><button class="primary" id="ok">Salvar WhatsApp</button></div>`);
   const M=$('modal');$('cx').onclick=fechar;
   $('ok').onclick=()=>rodar($('ok'),async()=>{await rpc('rot_link',{p_func:+fid,p_novo:false,p_whatsapp:val('rl_wa')});await admRecarregar();toast('WhatsApp salvo.');fechar();});
   $('rl_novo').onclick=()=>confirmar('Gerar novo link','O link antigo de '+f.nome+' para de funcionar. Os relatórios já enviados continuam guardados.','Gerar novo link',async()=>{await rpc('rot_link',{p_func:+fid,p_novo:true});await admRecarregar();rotLinkMenu(fid);toast('Novo link gerado. Envie para o funcionário.');});
-  $('rl_at').onclick=()=>rodar($('rl_at'),async()=>{await rpc('rot_link',{p_func:+fid,p_novo:false,p_ativo:l.ativo===false});await admRecarregar();fechar();toast(l.ativo===false?'Link reativado.':'Link desativado.');});}
+  $('rl_at').onclick=()=>rodar($('rl_at'),async()=>{await rpc('rot_link',{p_func:+fid,p_novo:false,p_ativo:l.ativo===false});await admRecarregar();fechar();toast(l.ativo===false?'Voltou para a rotina diária.':'Tirado da rotina diária. Não aparece mais na conferência.');});}
 
 function rotEnviarWA(fid){const f=admFunc(fid),l=ROT.links.find(x=>x.funcionario_id===+fid)||{};const p=rotPerfil(fid);
   let num=String(l.whatsapp||(p&&p.respostas.whatsapp)||'').replace(/\D/g,'');if(num&&num.length<=11)num='55'+num;

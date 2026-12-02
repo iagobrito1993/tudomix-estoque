@@ -202,8 +202,8 @@ begin
           'tarefas_do_dia', pf.tarefas, 'numeros_que_informa', pf.numeros,
           'relatorio', (select to_jsonb(r) - 'id' - 'funcionario_id' - 'empresa_id' - 'unidade_id' from rot_relatorios r where r.funcionario_id=a.id and r.data=d),
           'pendencias_do_dia_anterior', (select r.pendencias from rot_relatorios r where r.funcionario_id=a.id and r.data<d order by r.data desc limit 1)
-        ) order by a.nome) from adm_funcionarios a left join rot_perfis pf on pf.funcionario_id=a.id where a.ativo and a.empresa_id=e.id), '[]')
-    ) order by e.nome) from adm_empresas e where e.ativa and exists(select 1 from adm_funcionarios a where a.ativo and a.empresa_id=e.id)), '[]'));
+        ) order by a.nome) from adm_funcionarios a left join rot_perfis pf on pf.funcionario_id=a.id where a.ativo and a.empresa_id=e.id and exists(select 1 from rot_links l where l.funcionario_id=a.id and l.ativo)), '[]')
+    ) order by e.nome) from adm_empresas e where e.ativa and exists(select 1 from adm_funcionarios a join rot_links l on l.funcionario_id=a.id and l.ativo where a.ativo and a.empresa_id=e.id)), '[]'));
 end $$;
 
 create or replace function rot_n8n_salvar(p_chave text, p_data date, p_empresa bigint, p_texto text, p_alertas jsonb) returns void language plpgsql security definer set search_path to 'public' as $$
