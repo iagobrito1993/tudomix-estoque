@@ -1,0 +1,263 @@
+{
+ "name": "Tudo Mix · Cobrança do questionário (30 min)",
+ "nodes": [
+  {
+   "id": "1",
+   "name": "A cada 30 minutos",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "2",
+   "name": "Configuração",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.4,
+   "position": [
+    220,
+    0
+   ],
+   "parameters": {
+    "mode": "manual",
+    "assignments": {
+     "assignments": [
+      {
+       "id": "c1",
+       "name": "supabase_url",
+       "value": "https://rxqlkfzsvoqydqqzffih.supabase.co",
+       "type": "string"
+      },
+      {
+       "id": "c2",
+       "name": "supabase_key",
+       "value": "sb_publishable__IZIszN0QheZChaDwqVA8A_vlQnP9tw",
+       "type": "string"
+      },
+      {
+       "id": "c3",
+       "name": "chave_n8n",
+       "value": "COLE_AQUI_A_CHAVE_DO_N8N",
+       "type": "string"
+      },
+      {
+       "id": "c4",
+       "name": "phone_number_id",
+       "value": "1513561315166875",
+       "type": "string"
+      },
+      {
+       "id": "c5",
+       "name": "graph_versao",
+       "value": "v24.0",
+       "type": "string"
+      },
+      {
+       "id": "c6",
+       "name": "modelo",
+       "value": "rotina_lembrete_questionario",
+       "type": "string"
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "3",
+   "name": "Quem não respondeu",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    440,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Configuração').first().json.supabase_url }}/rest/v1/rpc/rot_n8n_pendentes",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "apikey",
+       "value": "={{ $('Configuração').first().json.supabase_key }}"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ p_chave: $('Configuração').first().json.chave_n8n }) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "4",
+   "name": "Um por funcionário",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    660,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const L = $input.first().json;\nconst arr = Array.isArray(L) ? L : (L.data || []);\nreturn arr.map(p => ({ json: p }));"
+   }
+  },
+  {
+   "id": "5",
+   "name": "Enviar lembrete (WhatsApp oficial)",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    880,
+    0
+   ],
+   "retryOnFail": true,
+   "maxTries": 2,
+   "waitBetweenTries": 3000,
+   "onError": "continueRegularOutput",
+   "parameters": {
+    "method": "POST",
+    "url": "=https://graph.facebook.com/{{ $('Configuração').first().json.graph_versao }}/{{ $('Configuração').first().json.phone_number_id }}/messages",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "whatsAppApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.whatsapp, type: 'template', template: { name: $('Configuração').first().json.modelo, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: [{ type: 'text', text: $json.nome }, { type: 'text', text: $json.link }] }] } }) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "6",
+   "name": "Só os que foram enviados",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const src = $('Um por funcionário').all();\nreturn $input.all().map((it, i) => ({ json: { ...src[i].json, ok: !!(it.json.messages && it.json.messages.length), erro: it.json.error ? JSON.stringify(it.json.error).slice(0,300) : null } })).filter(x => x.json.ok);"
+   }
+  },
+  {
+   "id": "7",
+   "name": "Registrar cobrança",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1320,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Configuração').first().json.supabase_url }}/rest/v1/rpc/rot_n8n_cobrado",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "apikey",
+       "value": "={{ $('Configuração').first().json.supabase_key }}"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ p_chave: $('Configuração').first().json.chave_n8n, p_func: $json.funcionario_id }) }}",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "A cada 30 minutos": {
+   "main": [
+    [
+     {
+      "node": "Configuração",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Configuração": {
+   "main": [
+    [
+     {
+      "node": "Quem não respondeu",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Quem não respondeu": {
+   "main": [
+    [
+     {
+      "node": "Um por funcionário",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Um por funcionário": {
+   "main": [
+    [
+     {
+      "node": "Enviar lembrete (WhatsApp oficial)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Enviar lembrete (WhatsApp oficial)": {
+   "main": [
+    [
+     {
+      "node": "Só os que foram enviados",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Só os que foram enviados": {
+   "main": [
+    [
+     {
+      "node": "Registrar cobrança",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "timezone": "America/Sao_Paulo",
+  "executionOrder": "v1"
+ }
+}
