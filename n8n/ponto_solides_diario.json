@@ -1,0 +1,139 @@
+{
+ "name": "Tudo Mix · Ponto Sólides (diário)",
+ "nodes": [
+  {
+   "id": "1",
+   "name": "Todo dia às 23h30",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "30 23 * * *"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "2",
+   "name": "Sincronizar agora (site)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    200
+   ],
+   "webhookId": "tudomix-solides-ponto",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "tudomix-solides-ponto",
+    "responseMode": "lastNode",
+    "options": {
+     "allowedOrigins": "*"
+    }
+   }
+  },
+  {
+   "id": "3",
+   "name": "Configuração",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.4,
+   "position": [
+    240,
+    100
+   ],
+   "parameters": {
+    "mode": "manual",
+    "assignments": {
+     "assignments": [
+      {
+       "id": "a1",
+       "name": "supabase_url",
+       "value": "https://rxqlkfzsvoqydqqzffih.supabase.co",
+       "type": "string"
+      },
+      {
+       "id": "a2",
+       "name": "supabase_key",
+       "value": "sb_publishable__IZIszN0QheZChaDwqVA8A_vlQnP9tw",
+       "type": "string"
+      },
+      {
+       "id": "a3",
+       "name": "chave_n8n",
+       "value": "COLE_AQUI_A_CHAVE_DO_N8N",
+       "type": "string"
+      },
+      {
+       "id": "a4",
+       "name": "dias_para_tras",
+       "value": "3",
+       "type": "string"
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "4",
+   "name": "Puxar pontos da Sólides e gravar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    100
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// Tudo Mix · Ponto Sólides → ADM TudoMix (nó Code do n8n, \"Run Once for All Items\")\nconst cfg = $('Configuração').first().json;\nconst SB = cfg.supabase_url, KEY = cfg.supabase_key, CHAVE = cfg.chave_n8n;\nconst DIAS = Number(cfg.dias_para_tras || 3);\nconst http = (o) => this.helpers.httpRequest({ json: true, timeout: 60000, ...o });\nconst rpc = (fn, body) => http({ method: 'POST', url: `${SB}/rest/v1/rpc/${fn}`, headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body });\n\n// período: hoje e os N dias anteriores (horário de Brasília)\nconst agoraBR = new Date(Date.now() - 3 * 3600e3);\nconst ymd = (d) => d.toISOString().slice(0, 10);\nconst ate = ymd(agoraBR);\nconst de = ymd(new Date(agoraBR.getTime() - DIAS * 86400e3));\n\nconst conf = await rpc('solides_n8n_config', { p_chave: CHAVE });\nif (!conf || !conf.token) throw new Error('Token da Sólides não cadastrado no site (ADM TudoMix → Ponto → Integração Sólides).');\nif (conf.ativo === false) return [{ json: { pulado: 'integração desativada no site' } }];\nconst tk = String(conf.token).trim();\nconst AUTH = /^(basic|bearer)\\s/i.test(tk) ? tk : `Basic ${tk}`;\nconst H = { Authorization: AUTH, Accept: 'application/json' };\n\nconst lista = (r) => Array.isArray(r) ? r : (r && (r.content || r.data || r.items || r.punches || r.records)) || [];\nasync function tentar(urls) {\n  let ultimo;\n  for (const u of urls) {\n    try { return { r: await http({ method: 'GET', url: u, headers: H }), url: u }; }\n    catch (e) { ultimo = `${u} → ${(e.httpCode || e.statusCode || '')} ${(e.message || '').slice(0, 200)}`; }\n  }\n  throw new Error(ultimo);\n}\n\ntry {\n  // 1) colaboradores\n  const colabs = [];\n  for (let page = 0; page < 50; page++) {\n    const { r } = await tentar([\n      `https://employer.tangerino.com.br/employee/find-all?page=${page}&size=100&showFired=0`,\n      `https://employer.tangerino.com.br/employee/find-all?page=${page}&size=100`,\n    ]);\n    const L = lista(r);\n    L.forEach(e => { if (!e.fired && e.recordsPunch !== false) colabs.push({ id: e.id, nome: e.socialName || e.name, externalId: e.externalId || null }); });\n    if (!L.length || r.last === true || (r.totalPages != null && page >= r.totalPages - 1)) break;\n  }\n\n  // 2) marcações de cada um\n  const ini = new Date(`${de}T00:00:00-03:00`), fim = new Date(`${ate}T23:59:59-03:00`);\n  const s = (d) => Math.floor(d.getTime() / 1000), ms = (d) => d.getTime();\n  const pad = (n) => String(n).padStart(2, '0');\n  // converte qualquer formato de data da Sólides para {data:'AAAA-MM-DD', hora:'HH:MM'} no horário de Brasília\n  function quando(v) {\n    if (v == null || v === '') return null;\n    if (typeof v === 'number' || /^\\d{10,13}$/.test(String(v))) {\n      let n = Number(v); if (n < 1e12) n *= 1000;\n      const d = new Date(n - 3 * 3600e3);\n      return { data: d.toISOString().slice(0, 10), hora: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` };\n    }\n    const t = String(v);\n    if (/[zZ]$|[+-]\\d\\d:?\\d\\d$/.test(t)) return quando(new Date(t).getTime());\n    const m = t.match(/(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/);\n    if (m) return { data: `${m[1]}-${m[2]}-${m[3]}`, hora: `${m[4]}:${m[5]}` };\n    const b = t.match(/(\\d{2})\\/(\\d{2})\\/(\\d{4})\\s+(\\d{2}):(\\d{2})/);\n    if (b) return { data: `${b[3]}-${b[2]}-${b[1]}`, hora: `${b[4]}:${b[5]}` };\n    return null;\n  }\n  const INI = ['startDate', 'dateIn', 'entryDate', 'start', 'dateTimeIn'];\n  const FIM = ['endDate', 'dateOut', 'exitDate', 'end', 'dateTimeOut'];\n  const UNICO = ['date', 'punchDate', 'dateTime', 'datetime', 'registerDate', 'time'];\n  const dias = {};\n  let urlOk = null; const erros = [];\n  for (const c of colabs) {\n    const urls = [\n      `https://apis.tangerino.com.br/punch/v2/punches/employees/${c.id}?startDate=${s(ini)}&endDate=${s(fim)}`,\n      `https://apis.tangerino.com.br/punch/v2/punches/employees/${c.id}?startDate=${ms(ini)}&endDate=${ms(fim)}`,\n      `https://api.tangerino.com.br/api/punch/?employeeId=${c.id}&startDate=${ms(ini)}&endDate=${ms(fim)}&page=0&size=200`,\n    ];\n    const ordem = urlOk != null ? [urls[urlOk], ...urls.filter((_, i) => i !== urlOk)] : urls;\n    let res;\n    try { res = await tentar(ordem); } catch (e) { erros.push(`${c.nome}: ${e.message}`); continue; }\n    urlOk = urls.indexOf(res.url);\n    for (const p of lista(res.r)) {\n      if (p.canceled || p.cancelled || p.deleted) continue;\n      const marcas = [];\n      const pega = (k) => { for (const f of k) if (p[f] != null) return quando(p[f]); return null; };\n      const a = pega(INI), b = pega(FIM);\n      if (a) marcas.push(a); if (b) marcas.push(b);\n      if (!a && !b) { const u = pega(UNICO); if (u) marcas.push(u); }\n      const base = a || marcas[0]; if (!base) continue;\n      for (const m of marcas) {\n        const dia = (a && b) ? a.data : m.data; // par entrada/saída conta no dia da entrada\n        if (dia < de || dia > ate) continue;\n        const k = `${c.id}|${dia}`;\n        dias[k] = dias[k] || { solides_id: c.id, data: dia, marcas: [], bruto: [] };\n        if (!dias[k].marcas.includes(m.hora)) dias[k].marcas.push(m.hora);\n      }\n      const k0 = `${c.id}|${base.data}`;\n      if (dias[k0]) dias[k0].bruto.push(p);\n    }\n  }\n  if (colabs.length && erros.length === colabs.length) throw new Error('Não consegui ler as marcações de nenhum colaborador. ' + erros[0]);\n  const P = Object.values(dias).map(d => ({ ...d, marcas: d.marcas.sort() }));\n  const r = await rpc('solides_n8n_importar', { p_chave: CHAVE, p_de: de, p_ate: ate, p_colabs: colabs, p_dias: P, p_erro: null });\n  return [{ json: { de, ate, colaboradores: colabs.length, dias: P.length, url_ponto: urlOk, erros, ...r } }];\n} catch (e) {\n  await rpc('solides_n8n_importar', { p_chave: CHAVE, p_de: de, p_ate: ate, p_colabs: null, p_dias: null, p_erro: String(e.message || e) });\n  throw e;\n}\n"
+   }
+  }
+ ],
+ "connections": {
+  "Todo dia às 23h30": {
+   "main": [
+    [
+     {
+      "node": "Configuração",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sincronizar agora (site)": {
+   "main": [
+    [
+     {
+      "node": "Configuração",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Configuração": {
+   "main": [
+    [
+     {
+      "node": "Puxar pontos da Sólides e gravar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "timezone": "America/Sao_Paulo",
+  "executionOrder": "v1"
+ }
+}

@@ -80,7 +80,7 @@ function admValor(tipo,r){return tipo==='nota'?+r.valor_total:tipo==='mov'?+r.va
 function admCard(tipo,r,extra){const v=admValor(tipo,r);
   const sub=tipo==='nota'?`Recebida ${fd(r.recebimento)} · ${ADM_SIS[r.situacao_sistema]||''}${admNotaPago(r)>0?' · pago '+brl(admNotaPago(r))+(admNotaSaldo(r)>0?' · saldo '+brl(admNotaSaldo(r)):' · quitada'):''}`
     :tipo==='mov'?`${r.categoria?esc(r.categoria)+' · ':''}${r.tipo==='pagamento'?(r.pago_em?'Pago '+fd(r.pago_em):'<b style="color:var(--red)">Em aberto</b>'+(r.vencimento?' · vence '+fd(r.vencimento):'')):''}${r.tipo==='transferencia'?'→ '+esc(admUni(r.unidade_destino_id).nome):''}${r.favorecido?' · '+esc(r.favorecido):''}${r.nota_id?' · 🔗 '+esc(admTitulo('nota',admReg('nota',r.nota_id))):''}`
-    :(r.tipo==='espelho'?`Espelho ${fd(r.data_operacao)} a ${fd(r.periodo_ate)}`:`${r.entrada||'--:--'} · ${r.saida_intervalo||'--:--'} · ${r.retorno||'--:--'} · ${r.saida||'--:--'}`)+(admFaltas(r).length?` · <b style="color:var(--amb)">falta: ${admFaltas(r).join(', ')}</b>`:'')+(r.correcao_status?` · correção ${r.correcao_status}`:'');
+    :(r.tipo==='espelho'?`Espelho ${fd(r.data_operacao)} a ${fd(r.periodo_ate)}`:`${r.entrada||'--:--'} · ${r.saida_intervalo||'--:--'} · ${r.retorno||'--:--'} · ${r.saida||'--:--'}`)+(admFaltas(r).length?` · <b style="color:var(--amb)">falta: ${admFaltas(r).join(', ')}</b>`:'')+(r.correcao_status?` · correção ${r.correcao_status}`:'')+(r.origem==='solides'||r.solides_dados?' · <span class="badge b-rota">Sólides</span>':'');
   return `<div class="card click" data-ad="ver|${tipo}|${r.id}"><div><div class="t">${esc(admTitulo(tipo,r))} ${admBadge(r.status)}</div>
     <div class="meta">${fd(r.data_operacao)} (${admDiaSem(r.data_operacao)}) · ${admLocal(r)} · lançado ${fts(r.lancado_em)} por ${esc(admPessoa(r.lancado_por))}</div>
     <div class="meta">${sub}</div><div class="meta">${admDocTag(tipo,r)}${r.status==='devolvido'&&r.devolucao_motivo?' · <b style="color:var(--red)">Devolvido: '+esc(r.devolucao_motivo)+'</b>':''}${extra||''}</div></div>
@@ -178,7 +178,7 @@ function admMovs(){const S=admSel();const C=admCalc(S);const L=S.movs.filter(m=>
   ${admBusca('Buscar descrição, categoria, favorecido…')}<div class="lista">${L.length?L.map(r=>admCard('mov',r)).join(''):'<div class="vazio">Nenhum lançamento no período.</div>'}</div>`;}
 function admPonto(){const S=admSel();const L=S.ponto.filter(p=>!admPontoF||p.funcionario_id===+admPontoF);const pend=L.filter(admPontoPend);
   const fs=ADM.func.filter(f=>f.ativo&&(!admF.emp||!f.empresa_id||f.empresa_id===+admF.emp)&&(!admF.uni||!f.unidade_id||f.unidade_id===+admF.uni));
-  return `<div class="barra"><button class="primary" data-ad="novo|ponto">+ Registrar ponto</button><button data-ad="func|">+ Funcionário</button>
+  return `<div class="barra"><button class="primary" data-ad="novo|ponto">+ Registrar ponto</button><button data-ad="func|">+ Funcionário</button>${ADM.master?'<button data-ad="solides|">🔗 Integração Sólides</button>':''}
     <select id="adf_func" style="max-width:240px"><option value="">Todos os funcionários</option>${admOpts(fs,admPontoF)}</select></div>
   <div class="resumo">${admKpi('ponto',un(pend.length),'Marcações faltando ou correção pendente',pend.length>0)}<div class="kpi"><div class="n">${un(L.filter(p=>p.status!=='cancelado').length)}</div><div class="l">Registros no período</div></div></div>
   <div class="lista">${L.length?L.map(r=>admCard('ponto',r)).join(''):'<div class="vazio">Nenhum registro de ponto no período.</div>'}</div>
@@ -196,6 +196,7 @@ function admCampos(tipo,r){const L=[];const a=(k,v)=>{if(v!=null&&v!=='')L.push(
     if(r.nota_id)a('Nota vinculada',`<button class="link" data-ad="ver|nota|${r.nota_id}">${esc(admTitulo('nota',admReg('nota',r.nota_id)))}</button>`);}
   if(tipo==='ponto'){a('Funcionário',esc(admFunc(r.funcionario_id).nome));a('Tipo',r.tipo==='espelho'?'Espelho de ponto do período':'Marcações do dia');
     if(r.tipo!=='espelho'){a('Entrada',r.entrada||'—');a('Saída p/ intervalo',r.saida_intervalo||'—');a('Retorno',r.retorno||'—');a('Saída final',r.saida||'—');}
+    if(r.solides_dados){const m=r.solides_dados.marcas||[];a('Sólides Ponto',(r.origem==='solides'?'Importado automaticamente':'Conferido com a Sólides')+(m.length?' · marcações: <b>'+esc(m.join(' · '))+'</b>':'')+(r.solides_sinc_em?' · sincronizado '+fts(r.solides_sinc_em):''));}
     if(admFaltas(r).length)a('Faltando',`<b style="color:var(--amb)">${admFaltas(r).join(', ')}</b>`);
     if(r.correcao_status)a('Correção',esc(r.correcao_status)+(r.correcao_justificativa?' — '+esc(r.correcao_justificativa):''));}
   a('Observação',esc(r.obs||''));
@@ -513,7 +514,7 @@ function admConfig(){
   if(admCfg==='cad')return nav+`<div class="barra"><input id="cf_en" placeholder="Nova empresa"><input id="cf_ec" placeholder="CNPJ (opcional)" style="max-width:200px"><button class="primary" data-ad="nemp|">Adicionar empresa</button></div>
     ${ADM.emp.map(e=>`<div class="card" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;gap:8px"><div class="t">${esc(e.nome)} ${e.cnpj?'<span class="meta">· '+esc(e.cnpj)+'</span>':''} ${e.ativa?'':'<span class="badge b-can">inativa</span>'}</div><button class="small" data-ad="remp|${e.id}">Editar</button></div>
       <div class="meta">${ADM.uni.filter(u=>u.empresa_id===e.id).map(u=>`<button class="small" data-ad="runi|${u.id}">${esc(u.nome)}${u.ativa?'':' (inativa)'}</button>`).join(' ')} <button class="small" data-ad="nuni|${e.id}">+ Unidade</button></div></div>`).join('')}`;
-  if(admCfg==='func')return nav+`<div class="barra"><button class="primary" data-ad="func|">+ Funcionário</button></div><div class="lista">${ADM.func.map(f=>`<div class="card click" data-ad="func|${f.id}"><div><div class="t">${esc(f.nome)} ${f.ativo?'':'<span class="badge b-can">inativo</span>'}</div><div class="meta">${esc(admEmp(f.empresa_id).nome)} · ${esc(admUni(f.unidade_id).nome)}${f.obs?' · '+esc(f.obs):''}</div></div></div>`).join('')||'<div class="vazio">Nenhum funcionário.</div>'}</div>`;
+  if(admCfg==='func')return nav+`<div class="barra"><button class="primary" data-ad="func|">+ Funcionário</button></div><div class="lista">${ADM.func.map(f=>`<div class="card click" data-ad="func|${f.id}"><div><div class="t">${esc(f.nome)} ${f.ativo?'':'<span class="badge b-can">inativo</span>'}</div><div class="meta">${esc(admEmp(f.empresa_id).nome)} · ${esc(admUni(f.unidade_id).nome)}${f.obs?' · '+esc(f.obs):''}${f.solides_id?' · 🔗 Sólides: '+esc(f.solides_nome||'#'+f.solides_id):''}</div></div></div>`).join('')||'<div class="vazio">Nenhum funcionário.</div>'}</div>`;
   if(admCfg==='hist'){const q=norm(admHistQ);const H=ADM.hist.filter(h=>!q||norm([h.ref_tipo,h.ref_id,h.campo,h.antes,h.depois,h.justificativa,admPessoa(h.user_id)].join(' ')).includes(q)).slice(0,500);
     return nav+`<div class="barra"><input id="adf_hq" type="search" placeholder="Filtrar histórico…" value="${esc(admHistQ)}"></div><div class="scroll"><table class="planilha"><tr><th>Quando</th><th>Quem</th><th>Registro</th><th>Campo</th><th>Antes</th><th>Depois</th><th>Justificativa</th></tr>
     ${H.map(h=>`<tr><td>${fts(h.em)}</td><td>${esc(admPessoa(h.user_id))}</td><td>${['nota','mov','ponto'].includes(h.ref_tipo)?`<button class="link" data-ad="ver|${h.ref_tipo}|${h.ref_id}">${ADM_TIPO[h.ref_tipo]} #${h.ref_id}</button>`:esc(h.ref_tipo+' #'+h.ref_id)}</td><td>${esc(h.campo||'')}</td><td style="white-space:normal;max-width:220px">${esc(h.antes??'')}</td><td style="white-space:normal;max-width:220px">${esc(h.depois??'')}</td><td style="white-space:normal">${esc(h.justificativa||'')}</td></tr>`).join('')}</table></div>`;}
@@ -563,6 +564,7 @@ document.addEventListener('click',async e=>{
   if(a==='movf'){admMovF=x;render();return;}
   if(a==='pendf'){admPF=x;admSub='pend';render();return;}
   if(a==='func'){admFuncForm(x?+x:null);return;}
+  if(a==='solides'){admSolides();return;}
   if(a==='npend'){admNovaPend();return;}
   if(a==='vinc'){admVincular(+x);return;}
   if(a==='rtipo'){admRel.tipo=x;render();return;}
@@ -727,3 +729,35 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-eq]');if(!
   if(a==='rel')return rotVerRel(+x);if(a==='quest')return rotVerQuest(+x);if(a==='wa')return rotEnviarWA(+x);if(a==='lk')return rotLinkMenu(+x);if(a==='n8n')return rotN8n(false);
   if(a==='todos'){const F=rotFuncs().filter(f=>rotLink(f.id));if(!F.length)return toast('Nenhum funcionário com link.');rotCopiar(F.map(f=>f.nome+': '+rotLink(f.id)).join('\n'),F.length+' link(s) copiados.');}});
 document.addEventListener('change',e=>{if(e.target.id==='adf_eqdata'){admEqData=e.target.value||hoje();render();}});
+
+// ---------- Integração Sólides Ponto ----------
+async function admSolides(msg){let st,ch='';
+  try{st=await rpc('adm_solides_status',{});ch=await rpc('rot_chave',{p_nova:false});}catch(e){toast(msgErro(e));return;}
+  const C=st.colaboradores||[],S=st.sinc||[],u=S[0];
+  const fsel=c=>{const f=ADM.func.find(x=>+x.solides_id===+c.id);return `<select data-sol="${c.id}" data-soln="${esc(c.nome)}" style="max-width:220px"><option value="">— não vinculado —</option>${ADM.func.filter(x=>x.ativo).map(x=>`<option value="${x.id}" ${f&&f.id===x.id?'selected':''}>${esc(x.nome)}</option>`).join('')}</select>`;};
+  const cp=(k,v)=>`<div class="campo"><label>${k}</label><div style="display:flex;gap:6px"><input value="${esc(v)}" readonly onclick="this.select()"><button class="small" data-cp="${esc(v)}">Copiar</button></div></div>`;
+  const ultima=u?(u.ok?`✅ Última sincronização ${fts(u.em)} · ${fd(u.de)} a ${fd(u.ate)} · ${u.inseridos} novo(s), ${u.atualizados} atualizado(s)${(u.nao_vinculados||[]).length?` · <b style="color:var(--amb)">${u.nao_vinculados.length} colaborador(es) sem vínculo</b>`:''}`
+    :`<span style="color:var(--red)">⚠ Falhou em ${fts(u.em)}: ${esc(u.erro||'')}</span>`):'Ainda não sincronizou nenhuma vez.';
+  abrir(`<h2>🔗 Integração Sólides Ponto</h2><div class="sub">Todo dia às 23h30 o n8n puxa da Sólides as marcações de cada funcionário (hoje e os 3 dias anteriores) e grava aqui em <b>Ponto dos funcionários</b>, com o selo <b>Sólides</b>. Registros já aprovados ou com correção pendente não são alterados.</div>
+  ${msg?`<div class="ok">${esc(msg)}</div>`:''}
+  <div class="meta" style="margin:8px 0">${ultima}</div>
+  <div class="campo"><label>Token de integração da Sólides ${st.token_ok?`(cadastrado · termina em <b>${esc(st.token_fim)}</b> — deixe em branco para manter)`:'<b style="color:var(--amb)">(não cadastrado)</b>'}</label><input id="so_tk" type="password" autocomplete="off" placeholder="Cole aqui o token (Sólides → Empregador → Integrações)"></div>
+  <div class="campo"><label>URL do gatilho "Sincronizar agora" (nó Webhook do n8n · Production URL)</label><input id="so_wh" value="${esc(st.webhook_url||'')}" placeholder="https://….app.n8n.cloud/webhook/tudomix-solides-ponto"></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:10px"><input type="checkbox" id="so_at" style="width:18px;height:18px" ${st.ativo!==false?'checked':''}> Sincronização diária ativa</label>
+  <details style="margin-bottom:10px"><summary class="meta">Dados para o nó <b>Configuração</b> do fluxo no n8n</summary>${cp('supabase_url',SUPABASE_URL)}${cp('supabase_key',SUPABASE_KEY)}${cp('chave_n8n',ch)}</details>
+  <h3>Colaboradores da Sólides × funcionários do sistema</h3>
+  ${C.length?`<div class="meta" style="margin-bottom:6px">O vínculo é feito sozinho pelo nome; ajuste aqui se algum não casar.</div><div class="scroll"><table class="planilha"><tr><th>Sólides</th><th>Funcionário no sistema</th></tr>${C.map(c=>`<tr><td>${esc(c.nome)}</td><td>${fsel(c)}</td></tr>`).join('')}</table></div>`
+    :'<div class="meta">A lista aparece depois da primeira sincronização.</div>'}
+  ${S.length>1?`<details style="margin-top:10px"><summary class="meta">Histórico de sincronizações</summary>${S.map(x=>`<div class="meta">${fts(x.em)} · ${x.ok?`${x.inseridos} novo(s), ${x.atualizados} atualizado(s), ${x.ignorados} ignorado(s)`:'<span style="color:var(--red)">erro: '+esc(x.erro||'')+'</span>'}</div>`).join('')}</details>`:''}
+  <div class="erro"></div><div class="rodape"><button id="cx">Fechar</button>${st.webhook_url?'<button id="so_sync">Sincronizar agora</button>':''}<button class="primary" id="ok">Salvar</button></div>`,true);
+  $('cx').onclick=fechar;$('modal').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>rotCopiar(b.dataset.cp));
+  $('modal').querySelectorAll('[data-sol]').forEach(sel=>sel.onchange=async()=>{const sid=+sel.dataset.sol;
+    try{const atual=ADM.func.find(x=>+x.solides_id===sid);
+      if(sel.value)await rpc('adm_solides_vincular',{p_func:+sel.value,p_solides:sid,p_nome:sel.dataset.soln});
+      else if(atual)await rpc('adm_solides_vincular',{p_func:atual.id,p_solides:null,p_nome:null});
+      await carregarADM();toast('Vínculo salvo.');}catch(e){toast(msgErro(e));}});
+  $('ok').onclick=()=>rodar($('ok'),async()=>{await rpc('adm_solides_salvar',{p_token:val('so_tk'),p_webhook:val('so_wh'),p_ativo:$('so_at').checked});toast('Integração salva.');admSolides();});
+  if($('so_sync'))$('so_sync').onclick=()=>rodar($('so_sync'),async()=>{const r=await fetch(st.webhook_url,{method:'POST'});const t=await r.text();
+    if(!r.ok)throw new Error('O n8n respondeu com erro: '+t.slice(0,300));let j={};try{j=JSON.parse(t);}catch(e){}
+    await admRecarregar();admSolides(`Sincronizado: ${j.inseridos??0} novo(s), ${j.atualizados??0} atualizado(s).`);});
+}
