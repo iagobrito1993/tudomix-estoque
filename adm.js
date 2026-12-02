@@ -656,10 +656,10 @@ function admEquipe(){if(!admEqData)admEqData=hoje();
   ${(()=>{const fora=rotFuncs(true).filter(f=>!rotNaRotina(f));return fora.length?`<div class="meta" style="margin-top:12px">Fora da rotina diária: ${fora.map(f=>`<button class="link" data-eq="lk|${f.id}">${esc(f.nome)}</button>`).join(', ')} <span class="meta">(toque para reativar)</span></div>`:'';})()}`;
 }
 
-function rotMsg(f){const link=rotLink(f.id);const p=rotPerfil(f.id);
-  return `Olá, ${f.nome.split(' ')[0]}! Este é o seu link da rotina diária da Tudo Mix:\n${link}\n\n`+
-    (p?'Todo dia, no fim do expediente, abra o link e preencha o relatório do dia (leva 2 minutos).':'1) Abra o link e responda o questionário inicial sobre a sua rotina (uns 10 minutos).\n2) Depois, todo dia no fim do expediente, preencha o relatório do dia (2 minutos).')+
-    '\n\nGuarde este link: ele é só seu, não compartilhe.';}
+function rotMsg(f){const link=rotLink(f.id);const p=rotPerfil(f.id);const n=f.nome.split(' ')[0];
+  return `Olá, ${n}! Tudo bem?\n\nAqui é o Joe. Estou à frente da gestão da Tudo Mix e, a partir de agora, vou acompanhar a nossa rotina junto com vocês, para aprimorarmos o nosso trabalho e diminuirmos as nossas falhas.\n\nPreparei um link só seu:\n${link}\n\n`+
+    (p?'Todo dia, no fim do expediente, abra o link e preencha o relatório do dia (leva 2 minutos).':'1) Abra o link e responda o questionário inicial sobre a sua rotina (uns 10 minutos).\n2) Depois, todo dia no fim do expediente, preencha o relatório do dia (leva 2 minutos).')+
+    '\n\nGuarde este link, ele é só seu. Qualquer dúvida, é só me chamar por aqui.\nObrigado pela colaboração!';}
 function rotCopiar(t,ok){navigator.clipboard.writeText(t).then(()=>toast(ok||'Copiado.'),()=>prompt('Copie:',t));}
 
 function rotLinkMenu(fid){const f=admFunc(fid),l=ROT.links.find(x=>x.funcionario_id===+fid)||{};
